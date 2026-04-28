@@ -6,10 +6,9 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once __DIR__ . '/db.php';
 
 const BASE_URL = '/ModernFarming/public';
-const OPENAI_API_KEY = '';
-const GEMINI_MODEL = 'gemini-2.0-flash';
-const GROQ_MODEL = 'llama-3.3-70b-versatile';
-const GROQ_VISION_MODEL = 'meta-llama/llama-4-scout-17b-16e-instruct';
+const GEMINI_MODEL = '';
+const GROQ_MODEL = '';
+const GROQ_VISION_MODEL = '';
 const GOOGLE_CLIENT_ID = '';
 const GOOGLE_CLIENT_SECRET = '';
 
