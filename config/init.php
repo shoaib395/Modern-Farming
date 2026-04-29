@@ -1,50 +1,74 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/security.php';
+require_once __DIR__ . '/../includes/Database.php';
+require_once __DIR__ . '/../includes/Security.php';
+require_once __DIR__ . '/../includes/Middleware.php';
+require_once __DIR__ . '/../includes/Auth.php';
 
-require_once __DIR__ . '/db.php';
-
-// Load environment variables from .env file
 if (file_exists(__DIR__ . '/../.env')) {
     $lines = file(__DIR__ . '/../.env', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
     foreach ($lines as $line) {
-        // Skip comments
-        if (strpos(trim($line), '#') === 0) {
+        $trimmedLine = trim($line);
+        if ($trimmedLine === '' || strpos($trimmedLine, '#') === 0) {
             continue;
         }
-        
-        // Parse KEY=value pairs
-        $parts = explode('=', $line, 2);
+
+        $parts = explode('=', $trimmedLine, 2);
         if (count($parts) === 2) {
             $key = trim($parts[0]);
             $value = trim($parts[1]);
-            putenv("$key=$value");
+            putenv($key . '=' . $value);
             $_ENV[$key] = $value;
             $_SERVER[$key] = $value;
         }
     }
 }
 
-// Define constants from environment variables
-const BASE_URL = '/ModernFarming/public';
-const GEMINI_MODEL = '';
-const GROQ_MODEL = '';
-const GROQ_VISION_MODEL = '';
-const GOOGLE_CLIENT_ID = '';
-const GOOGLE_CLIENT_SECRET = '';
+require_once __DIR__ . '/db.php';
 
-// Set constants from environment if available
-if (getenv('OPENWEATHER_API_KEY')) define('OPENWEATHER_API_KEY', getenv('OPENWEATHER_API_KEY'));
-if (getenv('GEMINI_API_KEY')) define('GEMINI_API_KEY', getenv('GEMINI_API_KEY'));
-if (getenv('GEMINI_MODEL')) define('GEMINI_MODEL', getenv('GEMINI_MODEL'));
-if (getenv('GROQ_API_KEY')) define('GROQ_API_KEY', getenv('GROQ_API_KEY'));
-if (getenv('GROQ_MODEL')) define('GROQ_MODEL', getenv('GROQ_MODEL'));
-if (getenv('GROQ_VISION_MODEL')) define('GROQ_VISION_MODEL', getenv('GROQ_VISION_MODEL'));
-if (getenv('GOOGLE_CLIENT_ID')) define('GOOGLE_CLIENT_ID', getenv('GOOGLE_CLIENT_ID'));
-if (getenv('GOOGLE_CLIENT_SECRET')) define('GOOGLE_CLIENT_SECRET', getenv('GOOGLE_CLIENT_SECRET'));
+if (!defined('BASE_URL')) {
+    define('BASE_URL', app_base_url());
+}
+
+if (!defined('OPENWEATHER_API_KEY')) {
+    define('OPENWEATHER_API_KEY', getenv('OPENWEATHER_API_KEY') ?: '');
+}
+
+if (!defined('GEMINI_API_KEY')) {
+    define('GEMINI_API_KEY', getenv('GEMINI_API_KEY') ?: '');
+}
+
+if (!defined('GEMINI_MODEL')) {
+    define('GEMINI_MODEL', getenv('GEMINI_MODEL') ?: 'gemini-2.0-flash');
+}
+
+if (!defined('GROQ_API_KEY')) {
+    define('GROQ_API_KEY', getenv('GROQ_API_KEY') ?: '');
+}
+
+if (!defined('GROQ_MODEL')) {
+    define('GROQ_MODEL', getenv('GROQ_MODEL') ?: 'llama-3.3-70b-versatile');
+}
+
+if (!defined('GROQ_VISION_MODEL')) {
+    define('GROQ_VISION_MODEL', getenv('GROQ_VISION_MODEL') ?: 'meta-llama/llama-4-scout-17b-16e-instruct');
+}
+
+if (!defined('GOOGLE_CLIENT_ID')) {
+    define('GOOGLE_CLIENT_ID', getenv('GOOGLE_CLIENT_ID') ?: '');
+}
+
+if (!defined('GOOGLE_CLIENT_SECRET')) {
+    define('GOOGLE_CLIENT_SECRET', getenv('GOOGLE_CLIENT_SECRET') ?: '');
+}
 
 require_once __DIR__ . '/../includes/google_oauth.php';
+
+if ($pdo instanceof PDO) {
+    $pdo = new Database($pdo);
+}
+
+Middleware::boot($pdo);
 
 ensure_google_oauth_schema($pdo);
 
@@ -56,12 +80,12 @@ function redirect(string $path): void
 
 function is_logged_in(): bool
 {
-    return isset($_SESSION['user']);
+    return Auth::isLoggedIn();
 }
 
 function current_user(): ?array
 {
-    return $_SESSION['user'] ?? null;
+    return Auth::currentUser();
 }
 
 function set_flash(string $type, string $message): void
@@ -82,7 +106,7 @@ function get_flash(): ?array
 
 function esc(?string $value): string
 {
-    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+    return h($value);
 }
 
 function role_home(string $role): string

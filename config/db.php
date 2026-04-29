@@ -15,5 +15,5 @@ $options = [
 try {
     $pdo = new PDO($dsn, $username, $password, $options);
 } catch (PDOException $e) {
-    die('Database connection failed: ' . $e->getMessage());
+    die('Database connection failed.');
 }

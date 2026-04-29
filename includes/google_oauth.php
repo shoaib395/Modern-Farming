@@ -118,11 +118,9 @@ function google_oauth_fetch_profile(string $accessToken): array
     ]);
 }
 
-function google_oauth_fetch_user(PDO $pdo, int $userId): array
+function google_oauth_fetch_user(Database $db, int $userId): array
 {
-    $stmt = $pdo->prepare('SELECT userId, name, email, phone, role, google_id FROM users WHERE userId = ? LIMIT 1');
-    $stmt->execute([$userId]);
-    $user = $stmt->fetch();
+    $user = $db->query('SELECT userId, name, email, phone, role, google_id FROM users WHERE userId = ? LIMIT 1', [$userId])->fetch();
 
     if (!$user) {
         throw new RuntimeException('Unable to load the Google account.');
@@ -131,7 +129,7 @@ function google_oauth_fetch_user(PDO $pdo, int $userId): array
     return $user;
 }
 
-function google_oauth_sync_user(PDO $pdo, array $profile): array
+    function google_oauth_sync_user(Database $db, array $profile): array
 {
     $googleId = trim((string) ($profile['google_id'] ?? ''));
     $email = trim((string) ($profile['email'] ?? ''));
@@ -141,36 +139,29 @@ function google_oauth_sync_user(PDO $pdo, array $profile): array
         throw new RuntimeException('Google account is missing the required profile data.');
     }
 
-    $pdo->beginTransaction();
+    $db->beginTransaction();
 
     try {
-        $stmt = $pdo->prepare('SELECT userId, name, email, phone, role, google_id FROM users WHERE google_id = ? LIMIT 1');
-        $stmt->execute([$googleId]);
-        $user = $stmt->fetch();
+        $user = $db->query('SELECT userId, name, email, phone, role, google_id FROM users WHERE google_id = ? LIMIT 1', [$googleId])->fetch();
 
         if ($user) {
-            $update = $pdo->prepare('UPDATE users SET name = ?, email = ? WHERE userId = ?');
-            $update->execute([$name !== '' ? $name : $user['name'], $email, $user['userId']]);
-            $pdo->commit();
+            $db->query('UPDATE users SET name = ?, email = ? WHERE userId = ?', [$name !== '' ? $name : $user['name'], $email, $user['userId']]);
+            $db->commit();
 
-            return google_oauth_fetch_user($pdo, (int) $user['userId']);
+            return google_oauth_fetch_user($db, (int) $user['userId']);
         }
 
-        $stmt = $pdo->prepare('SELECT userId, name, email, phone, role, google_id FROM users WHERE email = ? LIMIT 1');
-        $stmt->execute([$email]);
-        $user = $stmt->fetch();
+        $user = $db->query('SELECT userId, name, email, phone, role, google_id FROM users WHERE email = ? LIMIT 1', [$email])->fetch();
 
         if ($user) {
-            $update = $pdo->prepare('UPDATE users SET google_id = ?, name = ?, email = ? WHERE userId = ?');
-            $update->execute([$googleId, $name !== '' ? $name : $user['name'], $email, $user['userId']]);
-            $pdo->commit();
+            $db->query('UPDATE users SET google_id = ?, name = ?, email = ? WHERE userId = ?', [$googleId, $name !== '' ? $name : $user['name'], $email, $user['userId']]);
+            $db->commit();
 
-            return google_oauth_fetch_user($pdo, (int) $user['userId']);
+            return google_oauth_fetch_user($db, (int) $user['userId']);
         }
 
         $randomPassword = password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
-        $create = $pdo->prepare('INSERT INTO users (name, email, password, phone, role, google_id) VALUES (?, ?, ?, ?, ?, ?)');
-        $create->execute([
+        $db->query('INSERT INTO users (name, email, password, phone, role, google_id) VALUES (?, ?, ?, ?, ?, ?)', [
             $name !== '' ? $name : 'Google User',
             $email,
             $randomPassword,
@@ -179,32 +170,28 @@ function google_oauth_sync_user(PDO $pdo, array $profile): array
             $googleId,
         ]);
 
-        $userId = (int) $pdo->lastInsertId();
-        $pdo->commit();
+        $userId = (int) $db->lastInsertId();
+        $db->commit();
 
-        return google_oauth_fetch_user($pdo, $userId);
+        return google_oauth_fetch_user($db, $userId);
     } catch (Throwable $e) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
+        if ($db->inTransaction()) {
+            $db->rollBack();
         }
 
         throw $e;
     }
 }
 
-function ensure_google_oauth_schema(PDO $pdo): void
+function ensure_google_oauth_schema(Database $db): void
 {
-    $columnStmt = $pdo->prepare("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'google_id'");
-    $columnStmt->execute();
-
+    $columnStmt = $db->query("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'google_id'");
     if ((int) $columnStmt->fetchColumn() === 0) {
-        $pdo->exec("ALTER TABLE users ADD COLUMN google_id VARCHAR(191) NULL AFTER email");
+        $db->execute("ALTER TABLE users ADD COLUMN google_id VARCHAR(191) NULL AFTER email");
     }
 
-    $indexStmt = $pdo->prepare("SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND INDEX_NAME = 'uniq_users_google_id'");
-    $indexStmt->execute();
-
+    $indexStmt = $db->query("SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND INDEX_NAME = 'uniq_users_google_id'");
     if ((int) $indexStmt->fetchColumn() === 0) {
-        $pdo->exec("ALTER TABLE users ADD UNIQUE INDEX uniq_users_google_id (google_id)");
+        $db->execute("ALTER TABLE users ADD UNIQUE INDEX uniq_users_google_id (google_id)");
     }
 }

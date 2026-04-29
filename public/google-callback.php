@@ -58,8 +58,7 @@ try {
         'name' => $profileBody['name'] ?? ($profileBody['given_name'] ?? 'Google User'),
     ]);
 
-    unset($user['password']);
-    $_SESSION['user'] = $user;
+    Auth::login($pdo, $user, false);
 
     set_flash('success', 'Logged in with Google successfully.');
     redirect(role_home($user['role']));

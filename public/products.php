@@ -5,6 +5,7 @@ require_login();
 $user = current_user();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($user['role'], ['buyer', 'farmer'], true) && isset($_POST['product_id'])) {
+    require_csrf_token();
     $productId = (int) $_POST['product_id'];
     $qty = max(1, (int) ($_POST['quantity'] ?? 1));
 
@@ -54,6 +55,7 @@ require_once __DIR__ . '/../includes/header.php';
             <p>Stock: <?= (int) $product['stock'] ?></p>
             <?php if (in_array($user['role'], ['buyer', 'farmer'], true)): ?>
                 <form method="post" class="inline-form">
+                    <?= csrf_field() ?>
                     <input type="hidden" name="product_id" value="<?= (int) $product['productId'] ?>">
                     <input type="number" name="quantity" min="1" value="1" class="qty">
                     <button class="btn small" type="submit">Add to Cart</button>

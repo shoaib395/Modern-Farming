@@ -3,10 +3,15 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/ai_helper.php';
 
 $user = current_user();
-$query = trim($_GET['q'] ?? '');
-$type = $_GET['type'] ?? 'all'; // all, products, farmers, suppliers, forum, users
+$query = sanitize_text_input($_GET['q'] ?? '', 120);
+$type = sanitize_text_input($_GET['type'] ?? 'all', 20); // all, products, farmers, suppliers, forum, users
 $mode = $_GET['mode'] ?? 'search';
 $isAiMode = $mode === 'ai';
+
+if (!in_array($type, ['all', 'products', 'farmers', 'suppliers', 'forum', 'users'], true)) {
+    $type = 'all';
+}
+
 $results = [];
 $total = 0;
 $error = '';

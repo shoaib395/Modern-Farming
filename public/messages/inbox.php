@@ -8,7 +8,7 @@ $messageId = (int) ($_GET['messageId'] ?? 0);
 
 // Create messages table if doesn't exist
 try {
-    $pdo->exec('
+    $pdo->execute('
         CREATE TABLE IF NOT EXISTS messages (
             messageId INT AUTO_INCREMENT PRIMARY KEY,
             senderId INT NOT NULL,
@@ -33,6 +33,7 @@ try {
 
 // Handle message deletion
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_csrf_token();
     $action = $_POST['action'] ?? '';
     $msgId = (int) ($_POST['messageId'] ?? 0);
 
@@ -120,6 +121,7 @@ if ($messageId > 0) {
                     <?php endif; ?>
 
                     <form method="post" style="display: inline;">
+                        <?= csrf_field() ?>
                         <input type="hidden" name="action" value="delete">
                         <input type="hidden" name="messageId" value="<?= (int) $messageId ?>">
                         <button class="btn danger" type="submit">Delete</button>
@@ -225,6 +227,7 @@ require_once __DIR__ . '/../../includes/header.php';
                                 </td>
                                 <td>
                                     <form method="post" style="display: inline;">
+                                        <?= csrf_field() ?>
                                         <input type="hidden" name="action" value="delete">
                                         <input type="hidden" name="messageId" value="<?= (int) $msg['messageId'] ?>">
                                         <button class="btn small danger" type="submit">Delete</button>

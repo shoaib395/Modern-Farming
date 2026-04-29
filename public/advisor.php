@@ -14,8 +14,9 @@ if (!$advisor) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_csrf_token();
     $farmerId = (int) ($_POST['farmerId'] ?? 0);
-    $description = trim($_POST['description'] ?? '');
+    $description = sanitize_text_input($_POST['description'] ?? '', 5000);
     if ($farmerId > 0 && $description !== '') {
         $stmt = $pdo->prepare('INSERT INTO advice (advisorId, farmerId, date, description) VALUES (?, ?, CURDATE(), ?)');
         $stmt->execute([$advisor['advisorId'], $farmerId, $description]);
@@ -40,6 +41,7 @@ require_once __DIR__ . '/../includes/header.php';
     <article class="card">
         <h3>Give Advice</h3>
         <form method="post" class="form-grid">
+            <?= csrf_field() ?>
             <label>Farmer
                 <select name="farmerId" required>
                     <option value="">Select farmer</option>

@@ -5,8 +5,9 @@ require_login();
 $user = current_user();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['title'], $_POST['body'])) {
-    $title = trim($_POST['title']);
-    $body = trim($_POST['body']);
+    require_csrf_token();
+    $title = sanitize_text_input($_POST['title'], 180);
+    $body = sanitize_text_input($_POST['body'], 5000);
 
     if ($title !== '' && $body !== '') {
         $stmt = $pdo->prepare('INSERT INTO forum_posts (userId, title, body) VALUES (?, ?, ?)');
@@ -29,6 +30,7 @@ require_once __DIR__ . '/../includes/header.php';
 <section class="card">
     <h3>New Post</h3>
     <form method="post" class="form-grid">
+        <?= csrf_field() ?>
         <label>Title<input type="text" name="title" required></label>
         <label>Post Body<textarea name="body" rows="4" required></textarea></label>
         <button class="btn" type="submit">Publish Post</button>

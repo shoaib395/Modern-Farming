@@ -9,20 +9,34 @@ $bodyClass = 'auth-page';
 $mainClass = 'auth-shell';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = trim($_POST['email'] ?? '');
-    $password = $_POST['password'] ?? '';
+    require_csrf_token();
 
-    $stmt = $pdo->prepare('SELECT userId, name, email, phone, role, password FROM users WHERE email = ?');
+    $email = sanitize_text_input($_POST['email'] ?? '', 120);
+    $password = (string) ($_POST['password'] ?? '');
+    $rememberMe = isset($_POST['remember_me']);
+
+    if (!validate_email_address($email)) {
+        set_flash('error', 'Enter a valid email address.');
+        redirect('/login.php');
+    }
+
+    if (Middleware::isLoginLocked($pdo, $email)) {
+        set_flash('error', 'Too many failed login attempts. Try again in 15 minutes.');
+        redirect('/login.php');
+    }
+
+    $stmt = $pdo->prepare('SELECT userId, name, email, phone, role, password FROM users WHERE email = ? LIMIT 1');
     $stmt->execute([$email]);
     $user = $stmt->fetch();
 
     if (!$user || !password_verify($password, $user['password'])) {
+        Middleware::recordLoginFailure($pdo, $email);
         set_flash('error', 'Invalid email or password.');
         redirect('/login.php');
     }
 
-    unset($user['password']);
-    $_SESSION['user'] = $user;
+    Middleware::clearLoginFailures($pdo, $email);
+    Auth::login($pdo, $user, $rememberMe);
 
     set_flash('success', 'Login successful. Welcome ' . $user['name'] . '!');
     redirect(role_home($user['role']));
@@ -34,11 +48,14 @@ require_once __DIR__ . '/../includes/header.php';
     <h2>Login</h2>
     <p class="auth-subtitle">Sign in to manage your account, orders, and marketplace activity.</p>
     <form method="post" class="form-grid">
+        <?= csrf_field() ?>
         <label for="loginEmail">Email address</label>
         <input id="loginEmail" type="email" name="email" placeholder="you@example.com" required>
 
         <label for="loginPassword">Password</label>
         <input id="loginPassword" type="password" name="password" placeholder="Enter your password" required>
+
+        <label class="inline-check"><input type="checkbox" name="remember_me" value="1"> Remember me</label>
 
         <button class="btn" type="submit">Login</button>
     </form>

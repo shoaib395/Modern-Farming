@@ -11,6 +11,7 @@ $cart = $cartStmt->fetch();
 $cartId = $cart ? (int) $cart['cartId'] : 0;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $cartId > 0) {
+    require_csrf_token();
     $action = $_POST['action'] ?? '';
 
     if ($action === 'remove_item') {
@@ -107,6 +108,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <td>Rs <?= number_format((float) $item['price'] * (int) $item['quantity'], 2) ?></td>
                 <td>
                     <form method="post">
+                        <?= csrf_field() ?>
                         <input type="hidden" name="action" value="remove_item">
                         <input type="hidden" name="item_id" value="<?= (int) $item['id'] ?>">
                         <button class="btn small danger" type="submit">Remove</button>
@@ -119,6 +121,7 @@ require_once __DIR__ . '/../includes/header.php';
     <h3>Total: Rs <?= number_format($total, 2) ?></h3>
     <?php if ($items): ?>
         <form method="post" class="form-grid">
+            <?= csrf_field() ?>
             <input type="hidden" name="action" value="checkout">
             <label>Delivery Address<input type="text" name="address" required></label>
             <button class="btn" type="submit">Checkout</button>

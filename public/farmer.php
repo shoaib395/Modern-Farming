@@ -151,7 +151,7 @@ if (!$farmer) {
     redirect('/logout.php');
 }
 
-$pdo->exec('CREATE TABLE IF NOT EXISTS field_analysis_reports (
+$pdo->execute('CREATE TABLE IF NOT EXISTS field_analysis_reports (
     reportId INT AUTO_INCREMENT PRIMARY KEY,
     farmerId INT NOT NULL,
     imagePath VARCHAR(255) NOT NULL,
@@ -163,6 +163,7 @@ $pdo->exec('CREATE TABLE IF NOT EXISTS field_analysis_reports (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_csrf_token();
     $action = $_POST['action'] ?? '';
 
     if ($action === 'add_crop') {
@@ -233,24 +234,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect('/farmer.php');
         }
 
-        if ((int) ($image['size'] ?? 0) > 5 * 1024 * 1024) {
-            set_flash('error', 'Image too large. Max size is 5MB.');
+        $uploadCheck = Security::validateUpload($image, APP_MAX_UPLOAD_BYTES, ['image/jpeg', 'image/png', 'image/webp']);
+        if (!$uploadCheck['ok']) {
+            set_flash('error', (string) $uploadCheck['error']);
             redirect('/farmer.php');
         }
 
         $tmpPath = (string) ($image['tmp_name'] ?? '');
         $finfo = new finfo(FILEINFO_MIME_TYPE);
-        $mimeType = (string) $finfo->file($tmpPath);
-        $allowed = [
-            'image/jpeg' => 'jpg',
-            'image/png' => 'png',
-            'image/webp' => 'webp',
-        ];
-
-        if (!isset($allowed[$mimeType])) {
-            set_flash('error', 'Unsupported image type. Use JPG, PNG, or WEBP.');
-            redirect('/farmer.php');
-        }
+        $mimeType = (string) ($uploadCheck['mime'] ?: $finfo->file($tmpPath));
 
         $uploadDir = __DIR__ . '/uploads/field_images';
         if (!is_dir($uploadDir) && !mkdir($uploadDir, 0775, true) && !is_dir($uploadDir)) {
@@ -258,7 +250,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect('/farmer.php');
         }
 
-        $fileName = 'field_' . (int) $farmer['farmerId'] . '_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $allowed[$mimeType];
+        $fileName = 'field_' . (int) $farmer['farmerId'] . '_' . time() . '_' . ($uploadCheck['name'] ?? bin2hex(random_bytes(8)));
         $savedAbsolutePath = $uploadDir . '/' . $fileName;
         $savedRelativePath = 'uploads/field_images/' . $fileName;
 
@@ -325,6 +317,7 @@ require_once __DIR__ . '/../includes/header.php';
     <article class="card">
         <h3>Add Crop</h3>
         <form method="post" class="form-grid">
+            <?= csrf_field() ?>
             <input type="hidden" name="action" value="add_crop">
             <label>Crop
                 <select name="cropId" required>
@@ -341,6 +334,7 @@ require_once __DIR__ . '/../includes/header.php';
     <article class="card">
         <h3>Add Sensor Reading</h3>
         <form method="post" class="form-grid">
+            <?= csrf_field() ?>
             <input type="hidden" name="action" value="add_sensor">
             <label>Sensor Type<input type="text" name="sensorType" required></label>
             <label>Reading Value<input type="text" name="readingValue"></label>
@@ -353,6 +347,7 @@ require_once __DIR__ . '/../includes/header.php';
     <article class="card">
         <h3>AI Field Image Detection</h3>
         <form method="post" class="form-grid" enctype="multipart/form-data">
+            <?= csrf_field() ?>
             <input type="hidden" name="action" value="analyze_field_image">
             <label>Upload Field Image
                 <input type="file" name="fieldImage" accept="image/jpeg,image/png,image/webp" required>
@@ -423,6 +418,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <p>Supplier: <?= esc($product['supplierName']) ?></p>
                 <p><strong>Rs <?= number_format((float) $product['price'], 2) ?></strong> | Stock: <?= (int) $product['stock'] ?></p>
                 <form method="post" class="inline-form">
+                    <?= csrf_field() ?>
                     <input type="hidden" name="action" value="buy_product">
                     <input type="hidden" name="product_id" value="<?= (int) $product['productId'] ?>">
                     <input type="number" name="quantity" min="1" value="1" class="qty">

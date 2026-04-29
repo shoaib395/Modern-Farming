@@ -15,7 +15,8 @@ if (!$post) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['comment'])) {
-    $comment = trim($_POST['comment']);
+    require_csrf_token();
+    $comment = sanitize_text_input($_POST['comment'], 5000);
     if ($comment !== '') {
         $stmt = $pdo->prepare('INSERT INTO comments (postId, userId, body) VALUES (?, ?, ?)');
         $stmt->execute([$postId, $user['userId'], $comment]);
@@ -39,6 +40,7 @@ require_once __DIR__ . '/../includes/header.php';
 <section class="card">
     <h3>Add Comment</h3>
     <form method="post" class="form-grid">
+        <?= csrf_field() ?>
         <label>Comment<textarea name="comment" rows="3" required></textarea></label>
         <button class="btn" type="submit">Submit</button>
     </form>

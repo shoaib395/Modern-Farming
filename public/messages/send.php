@@ -48,6 +48,7 @@ try {
 
 // Handle message submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_csrf_token();
     $subject = trim($_POST['subject'] ?? '');
     $body = trim($_POST['body'] ?? '');
     $sender = current_user();
@@ -57,7 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         try {
             // Create messages table if it doesn't exist
-            $pdo->exec('
+            $pdo->execute('
                 CREATE TABLE IF NOT EXISTS messages (
                     messageId INT AUTO_INCREMENT PRIMARY KEY,
                     senderId INT NOT NULL,
@@ -101,6 +102,7 @@ require_once __DIR__ . '/../../includes/header.php';
     <h2>Send Message to <?= esc($recipientId ? $recipient['name'] : $supplierName) ?></h2>
     
     <form method="post" class="form-grid">
+        <?= csrf_field() ?>
         <label>
             Subject *
             <input type="text" name="subject" placeholder="Message subject..." required minlength="2" maxlength="180">

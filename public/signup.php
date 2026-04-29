@@ -9,12 +9,14 @@ $bodyClass = 'auth-page';
 $mainClass = 'auth-shell';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $name = trim($_POST['name'] ?? '');
-    $email = trim($_POST['email'] ?? '');
-    $phone = trim($_POST['phone'] ?? '');
-    $role = $_POST['role'] ?? '';
-    $password = $_POST['password'] ?? '';
-    $confirmPassword = $_POST['confirm_password'] ?? '';
+    require_csrf_token();
+
+    $name = sanitize_text_input($_POST['name'] ?? '', 100);
+    $email = sanitize_text_input($_POST['email'] ?? '', 120);
+    $phone = sanitize_text_input($_POST['phone'] ?? '', 20);
+    $role = sanitize_text_input($_POST['role'] ?? '', 20);
+    $password = (string) ($_POST['password'] ?? '');
+    $confirmPassword = (string) ($_POST['confirm_password'] ?? '');
 
     if ($name === '' || $email === '' || $password === '' || $confirmPassword === '' || $role === '') {
         set_flash('error', 'All required fields must be filled.');
@@ -43,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/signup.php');
     }
 
-    $hash = password_hash($password, PASSWORD_DEFAULT);
+    $hash = Security::securePasswordHash($password);
 
     $pdo->beginTransaction();
     try {
@@ -53,13 +55,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($role === 'farmer') {
             $fStmt = $pdo->prepare('INSERT INTO farmers (userId, farmLocation, soilType, farmSize) VALUES (?, ?, ?, ?)');
-            $fStmt->execute([$userId, trim($_POST['farmLocation'] ?? 'Unknown'), trim($_POST['soilType'] ?? 'Unknown'), (float) ($_POST['farmSize'] ?? 0)]);
+            $fStmt->execute([
+                $userId,
+                sanitize_text_input($_POST['farmLocation'] ?? 'Unknown', 150) ?: 'Unknown',
+                sanitize_text_input($_POST['soilType'] ?? 'Unknown', 100) ?: 'Unknown',
+                validate_numeric_value($_POST['farmSize'] ?? 0, 0) ? (float) $_POST['farmSize'] : 0,
+            ]);
         } elseif ($role === 'supplier') {
             $sStmt = $pdo->prepare('INSERT INTO suppliers (userId, companyName, licenseNumber) VALUES (?, ?, ?)');
-            $sStmt->execute([$userId, trim($_POST['companyName'] ?? 'Unnamed Company'), trim($_POST['licenseNumber'] ?? 'N/A')]);
+            $sStmt->execute([
+                $userId,
+                sanitize_text_input($_POST['companyName'] ?? 'Unnamed Company', 150) ?: 'Unnamed Company',
+                sanitize_text_input($_POST['licenseNumber'] ?? 'N/A', 80) ?: 'N/A',
+            ]);
         } elseif ($role === 'advisor') {
             $aStmt = $pdo->prepare('INSERT INTO advisors (userId, specialization, experienceYears) VALUES (?, ?, ?)');
-            $aStmt->execute([$userId, trim($_POST['specialization'] ?? 'General'), (int) ($_POST['experienceYears'] ?? 0)]);
+            $aStmt->execute([
+                $userId,
+                sanitize_text_input($_POST['specialization'] ?? 'General', 120) ?: 'General',
+                validate_integer_value($_POST['experienceYears'] ?? 0, 0) ? (int) $_POST['experienceYears'] : 0,
+            ]);
         }
 
         $pdo->commit();
@@ -78,6 +93,7 @@ require_once __DIR__ . '/../includes/header.php';
     <h2>Sign Up</h2>
     <p class="auth-subtitle">Create your account in a compact, focused form that keeps the process simple.</p>
     <form method="post" id="signupForm" class="form-grid">
+        <?= csrf_field() ?>
         <label for="signupName">Name</label>
         <input id="signupName" type="text" name="name" placeholder="Your full name" required>
 

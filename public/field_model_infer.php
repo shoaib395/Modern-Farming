@@ -22,28 +22,21 @@ if (!isset($_FILES['image']) || !is_uploaded_file($_FILES['image']['tmp_name']))
     exit;
 }
 
-$allowed = ['image/jpeg', 'image/png', 'image/webp'];
-$mime = mime_content_type($_FILES['image']['tmp_name']);
-if (!in_array($mime, $allowed, true)) {
+$uploadCheck = Security::validateUpload($_FILES['image'], APP_MAX_UPLOAD_BYTES, ['image/jpeg', 'image/png', 'image/webp']);
+if (!$uploadCheck['ok']) {
     http_response_code(400);
-    echo json_encode(['ok' => false, 'error' => 'Only JPG/PNG/WEBP images are allowed']);
+    echo json_encode(['ok' => false, 'error' => $uploadCheck['error']]);
     exit;
 }
 
-$maxBytes = 5 * 1024 * 1024;
-if ((int) $_FILES['image']['size'] > $maxBytes) {
-    http_response_code(400);
-    echo json_encode(['ok' => false, 'error' => 'Image exceeds 5MB']);
-    exit;
-}
+$mime = (string) ($uploadCheck['mime'] ?: mime_content_type($_FILES['image']['tmp_name']));
 
 $uploadDir = __DIR__ . '/uploads/model_inputs';
 if (!is_dir($uploadDir)) {
     mkdir($uploadDir, 0777, true);
 }
 
-$ext = $mime === 'image/png' ? 'png' : ($mime === 'image/webp' ? 'webp' : 'jpg');
-$filename = 'field_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+$filename = $uploadCheck['name'];
 $targetPath = $uploadDir . '/' . $filename;
 
 if (!move_uploaded_file($_FILES['image']['tmp_name'], $targetPath)) {

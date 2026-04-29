@@ -14,6 +14,7 @@ if (!$supplier) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_csrf_token();
     $action = $_POST['action'] ?? 'add_product';
 
     if ($action === 'add_product') {
@@ -66,6 +67,7 @@ require_once __DIR__ . '/../includes/header.php';
     <article class="card">
         <h3>Add Product</h3>
         <form method="post" class="form-grid">
+            <?= csrf_field() ?>
             <input type="hidden" name="action" value="add_product">
             <label>Name<input type="text" name="name" required></label>
             <label>Category
@@ -91,6 +93,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <p><strong><?= esc($product['name']) ?></strong> (<?= esc($product['category']) ?>)</p>
                 <p>Rs <?= number_format((float) $product['price'], 2) ?> | Stock: <?= (int) $product['stock'] ?></p>
                 <form method="post" class="form-grid">
+                    <?= csrf_field() ?>
                     <input type="hidden" name="action" value="update_product">
                     <input type="hidden" name="product_id" value="<?= (int) $product['productId'] ?>">
                     <label>Name<input type="text" name="name" value="<?= esc($product['name']) ?>" required></label>

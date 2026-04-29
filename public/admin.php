@@ -3,6 +3,7 @@ require_once __DIR__ . '/../includes/auth.php';
 require_role(['admin']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['order_id'], $_POST['status'])) {
+    require_csrf_token();
     $orderId = (int) $_POST['order_id'];
     $status = $_POST['status'];
     if (in_array($status, ['pending', 'processing', 'shipped', 'delivered', 'cancelled'], true)) {
@@ -75,6 +76,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <td><?= esc($o['created_at']) ?></td>
                 <td>
                     <form method="post" class="inline-form">
+                        <?= csrf_field() ?>
                         <input type="hidden" name="order_id" value="<?= (int) $o['orderId'] ?>">
                         <select name="status">
                             <option value="pending">pending</option>
