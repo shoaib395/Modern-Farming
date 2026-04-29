@@ -1,3 +1,9 @@
 .env
+.env.local
 .venv312/
 __pycache__/
+public/uploads/*
+node_modules/
+.DS_Store
+*.log
+vendor/
