@@ -1,0 +1,11 @@
+.venv312/
+__pycache__/
+*.pyc
+.env
+Start-Service
+git
+ssh-add
+ssh-keygen
+.env
+.venv312/
+__pycache__/
